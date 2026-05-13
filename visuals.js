@@ -30,6 +30,7 @@
 
       this.analysis = { bass: 0, lowMid: 0, mid: 0, high: 0, air: 0, energy: 0 };
       this.smooth = { bass: 0, mid: 0, high: 0, energy: 0 };
+      this.modifiers = { bloom: 0.62, grain: 0.46, space: 0.74 };
 
       this.composition = null;
       this.palette = null;
@@ -95,6 +96,14 @@
 
     stop() { this.running = false; }
 
+    setModifiers(mods) {
+      this.modifiers = {
+        bloom: clamp(mods.bloom, 0, 1),
+        grain: clamp(mods.grain, 0, 1),
+        space: clamp(mods.space, 0, 1),
+      };
+    }
+
     _frame(now) {
       if (!this.running) return;
       const dt = Math.min(0.06, (now - this.lastTime) / 1000);
@@ -131,6 +140,9 @@
       const energy = this.smooth.energy;
       const bass = this.smooth.bass;
       const mid = this.smooth.mid;
+      const bloomMod = this.modifiers.bloom;
+      const grainMod = this.modifiers.grain;
+      const spaceMod = this.modifiers.space;
 
       const minDim = Math.min(w, h);
       const ccx = w / 2, ccy = h / 2;
@@ -146,14 +158,14 @@
         const breathe = 0.92 + Math.sin(b.phaseR) * 0.12;
         const bassPulse = 1 + bass * 0.65;
         const midPulse  = 1 + mid * 0.25;
-        const r = b.baseRadius * breathe * bassPulse * midPulse * minDim * 0.95;
+        const r = b.baseRadius * breathe * bassPulse * midPulse * minDim * (0.68 + bloomMod * 0.62);
 
         const c = b.color;
         const fade = this._fadeIn;
         const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-        grd.addColorStop(0,    hsla(c, 0.95 * fade));
-        grd.addColorStop(0.3,  hsla(c, 0.65 * fade));
-        grd.addColorStop(0.65, hsla(c, 0.25 * fade));
+        grd.addColorStop(0,    hsla(c, (0.45 + bloomMod * 0.65) * fade));
+        grd.addColorStop(0.3,  hsla(c, (0.32 + bloomMod * 0.48) * fade));
+        grd.addColorStop(0.65, hsla(c, (0.12 + bloomMod * 0.24) * fade));
         grd.addColorStop(1,    hsla(c, 0));
         ctx.fillStyle = grd;
         ctx.fillRect(0, 0, w, h);
@@ -162,13 +174,13 @@
       // ---- dynamic sweeping light beam ----
       ctx.globalCompositeOperation = 'screen';
       const beamAngle = this.elapsed * 0.15;
-      const beamW = minDim * (0.05 + energy * 0.1);
+      const beamW = minDim * (0.035 + spaceMod * 0.05 + energy * 0.1);
       ctx.translate(ccx, ccy);
       ctx.rotate(beamAngle);
       const beamGrad = ctx.createLinearGradient(-beamW, 0, beamW, 0);
       const beamCol = this.palette.blobs[0];
       beamGrad.addColorStop(0, hsla({ h: beamCol.h, s: 40, l: 80, a: 0 }));
-      beamGrad.addColorStop(0.5, hsla({ h: beamCol.h, s: 60, l: 90, a: 0.15 + energy * 0.15 }));
+      beamGrad.addColorStop(0.5, hsla({ h: beamCol.h, s: 60, l: 90, a: 0.06 + spaceMod * 0.18 + energy * 0.15 }));
       beamGrad.addColorStop(1, hsla({ h: beamCol.h, s: 40, l: 80, a: 0 }));
       ctx.fillStyle = beamGrad;
       ctx.fillRect(-beamW, -h*2, beamW*2, h*4);
@@ -176,18 +188,18 @@
       ctx.translate(-ccx, -ccy);
 
       // ---- soft center bloom (color-tinted) ----
-      const bloomR = minDim * (0.15 + energy * 0.15);
+      const bloomR = minDim * (0.08 + bloomMod * 0.16 + energy * 0.15);
       const bloomCol = this.palette.blobs[1];
       const bloom = ctx.createRadialGradient(ccx, ccy, 0, ccx, ccy, bloomR);
-      bloom.addColorStop(0, hsla({ h: bloomCol.h, s: 50, l: 70, a: 0.22 + energy * 0.25 }));
+      bloom.addColorStop(0, hsla({ h: bloomCol.h, s: 50, l: 70, a: 0.08 + bloomMod * 0.26 + energy * 0.25 }));
       bloom.addColorStop(1, hsla({ h: bloomCol.h, s: 35, l: 50, a: 0 }));
       ctx.fillStyle = bloom;
       ctx.fillRect(0, 0, w, h);
 
       // ---- sparkles for high frequencies ----
       const high = this.smooth.high;
-      if (high > 0.08 && Math.random() < high * 1.8) {
-        const count = 1 + Math.floor(high * 6);
+      if (high > 0.08 && Math.random() < high * (0.8 + grainMod * 2.4)) {
+        const count = 1 + Math.floor(high * (3 + grainMod * 8));
         for (let i = 0; i < count; i++) {
           const r = Math.pow(Math.random(), 1.4) * minDim * 0.85;
           const a = Math.random() * TAU;
@@ -212,8 +224,8 @@
       ctx.strokeStyle = bgLineCol;
       ctx.beginPath();
       // draw a few horizontal lines that move up
-      const lineSpacing = h * 0.15;
-      const offset = (this.elapsed * 20) % lineSpacing;
+      const lineSpacing = h * (0.11 + spaceMod * 0.08);
+      const offset = (this.elapsed * (10 + grainMod * 28)) % lineSpacing;
       for (let y = -lineSpacing; y < h + lineSpacing; y += lineSpacing) {
         const drawY = y + offset;
         ctx.moveTo(0, drawY);
@@ -237,8 +249,10 @@
       const bass = this.smooth.bass;
 
       // Make the rings larger now that the center is empty
-      const baseR = minDim * 0.28 + bass * minDim * 0.08;
-      const amp   = minDim * 0.04 * (1 + energy * 2.0);
+      const bloomMod = this.modifiers.bloom;
+      const grainMod = this.modifiers.grain;
+      const baseR = minDim * (0.22 + bloomMod * 0.12) + bass * minDim * 0.08;
+      const amp   = minDim * (0.02 + grainMod * 0.045) * (1 + energy * 2.0);
       const segments = 240;
       const palette = this.palette;
 

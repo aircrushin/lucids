@@ -58,6 +58,8 @@
       this.elapsed = 0;
       this.isPlaying = false;
       this.muted = false;
+      this.modifiers = { bloom: 0.62, grain: 0.46, space: 0.74 };
+      this.fx = {};
       this._scheduled = [];
     }
 
@@ -116,6 +118,7 @@
       const delayWet = ctx.createGain(); delayWet.gain.value = 0.35;
       merger.connect(delayWet);
       delayWet.connect(this.master);
+      this.fx = { wetGain, delayWet, delayL, delayR };
 
       // ----- per-voice buses -----
       const makeBus = (gain) => {
@@ -153,6 +156,7 @@
       this._airFilter.connect(this._airGain);
       this._airGain.connect(this.bus.air.dry);
       this._airSource.start();
+      this.setModifiers(this.modifiers);
     }
 
     _makeReverbIR(seconds, decay) {
@@ -251,7 +255,36 @@
 
       piece.palette = palette;
       this.composition = piece;
+      this._lastScheduledBar = null;
       return piece;
+    }
+
+    setModifiers(mods) {
+      this.modifiers = {
+        bloom: Math.max(0, Math.min(1, mods.bloom)),
+        grain: Math.max(0, Math.min(1, mods.grain)),
+        space: Math.max(0, Math.min(1, mods.space)),
+      };
+      if (!this.ctx || !this.bus || !this.fx.wetGain) return;
+
+      const now = this.ctx.currentTime;
+      const { bloom, grain, space } = this.modifiers;
+      const glide = 0.18;
+      const setGain = (node, value) => {
+        node.gain.cancelScheduledValues(now);
+        node.gain.setTargetAtTime(value, now, glide);
+      };
+
+      setGain(this.fx.wetGain, 0.28 + space * 0.62);
+      setGain(this.fx.delayWet, 0.12 + space * 0.44);
+      this.fx.delayL.delayTime.setTargetAtTime(0.32 + space * 0.32, now, glide);
+      this.fx.delayR.delayTime.setTargetAtTime(0.43 + space * 0.38, now, glide);
+
+      setGain(this.bus.pad.dry, 0.10 + bloom * 0.15);
+      setGain(this.bus.bass.dry, 0.15 + bloom * 0.14);
+      setGain(this.bus.pluck.dry, 0.18 + grain * 0.24);
+      setGain(this.bus.shimmer.dry, 0.08 + grain * 0.20);
+      setGain(this.bus.air.dry, 0.05 + space * 0.10);
     }
 
     _palette(hueBase, mood) {
@@ -485,9 +518,10 @@
 
       // melody plucks: spread across the bar with swing/rests
       const baseDensity = 0.35 + mood.density * 0.6;
+      const grainMod = this.modifiers ? this.modifiers.grain : 0.46;
       const slots = 16; // 16th-notes within the bar
       for (let i = 0; i < slots; i++) {
-        if (rng() < baseDensity / slots * 5) { // ~ baseDensity * 5/16 expected hits
+        if (rng() < (baseDensity + grainMod * 0.45) / slots * 5) {
           const swing = (i % 2 === 1 ? mood.swing * beat * 0.25 : 0);
           const t = t0 + (i / slots) * barSec + swing + (rng() - 0.5) * 0.04;
           // melodic step from current chord plus optional passing tone

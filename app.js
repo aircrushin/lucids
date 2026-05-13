@@ -13,9 +13,18 @@
   const elRegen    = $('#regen');
   const elShare    = $('#share');
   const elMute     = $('#muteToggle');
+  const elImmersive = $('#immersive');
   const elMuteIcon = $('#muteIcon');
   const elHint     = $('#hint');
   const elDockHint = $('#dockHint');
+  const elPieceMood = $('#pieceMood');
+  const elPieceTitle = $('#pieceTitle');
+  const elPieceKey = $('#pieceKey');
+  const elPieceTempo = $('#pieceTempo');
+  const elPieceSeed = $('#pieceSeed');
+  const elModBloom = $('#modBloom');
+  const elModGrain = $('#modGrain');
+  const elModSpace = $('#modSpace');
   const canvas     = $('#vis');
 
   // ----- engines -----
@@ -33,11 +42,8 @@
     elPlay.dataset.state = state; // 'idle' | 'loading' | 'playing'
   }
 
-  function fmtTime(sec) {
-    sec = Math.max(0, Math.floor(sec));
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
+  function fmtShortSeed(seed) {
+    return `seed ${(seed >>> 0).toString(16).padStart(8, '0').slice(0, 6)}`;
   }
 
   // seed in URL hash so a piece is shareable (and reloadable)
@@ -64,7 +70,30 @@
     currentTrackId = fmtSeed(seed);
 
     visuals.setComposition(piece);
+    renderPiece(piece);
     writeSeedToHash(seed, currentTrackId);
+  }
+
+  function renderPiece(piece) {
+    elPieceMood.textContent = `${piece.mood.name} neural score`;
+    elPieceTitle.textContent = piece.title;
+    elPieceKey.textContent = `${piece.rootName} ${piece.scaleName}`;
+    elPieceTempo.textContent = `${piece.bpm} BPM`;
+    elPieceSeed.textContent = fmtShortSeed(piece.seed);
+  }
+
+  function readModulators() {
+    return {
+      bloom: Number(elModBloom.value) / 100,
+      grain: Number(elModGrain.value) / 100,
+      space: Number(elModSpace.value) / 100,
+    };
+  }
+
+  function applyModulators() {
+    const mods = readModulators();
+    audio.setModifiers(mods);
+    visuals.setModifiers(mods);
   }
 
   // ----- transport / interactions -----
@@ -130,6 +159,32 @@
       : '<path d="M5 9v6h4l5 5V4L9 9H5zm11.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4z"/>';
   });
 
+  async function enterImmersive() {
+    elDockHint.classList.remove('is-show');
+    document.body.classList.add('is-immersive');
+    try {
+      if (!audio.isPlaying) await start();
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      }
+    } catch (e) {
+      document.body.classList.remove('is-immersive');
+      flashHint('Fullscreen blocked');
+    }
+  }
+
+  elImmersive.addEventListener('click', enterImmersive);
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) {
+      document.body.classList.remove('is-immersive');
+    }
+  });
+
+  [elModBloom, elModGrain, elModSpace].forEach((input) => {
+    input.addEventListener('input', applyModulators);
+  });
+
   let hintTimer = null;
   function flashHint(text) {
     elHint.textContent = text;
@@ -146,10 +201,15 @@
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     if (e.key.toLowerCase() === 'r') { elRegen.click(); }
     if (e.key.toLowerCase() === 'm') { elMute.click(); }
+    if (e.key.toLowerCase() === 'f') { enterImmersive(); }
   });
 
   // tap-anywhere-to-start hint (mobile-friendly)
   document.addEventListener('pointerdown', (e) => {
+    if (document.body.classList.contains('is-immersive')) {
+      generateAndDisplay(makeNewSeed());
+      return;
+    }
     if (audio.isPlaying) return;
     if (e.target.closest('button')) return; // buttons handle themselves
     elDockHint.classList.remove('is-show');
@@ -160,24 +220,11 @@
   const seedFromHash = readSeedFromHash();
   const initialSeed = seedFromHash != null ? seedFromHash : makeNewSeed();
   generateAndDisplay(initialSeed);
+  applyModulators();
   visuals.start();
 
-  // attempt autoplay
-  (async function() {
-    try {
-      await audio.ensureContext();
-      if (audio.ctx.state === 'running') {
-        audio.play();
-        setPlayState('playing');
-      } else {
-        setPlayState('idle');
-        // Autoplay blocked, show prompt
-        setTimeout(() => {
-          if (!audio.isPlaying) {
-            elDockHint.classList.add('is-show');
-          }
-        }, 800);
-      }
-    } catch(e) {}
-  })();
+  setPlayState('idle');
+  setTimeout(() => {
+    if (!audio.isPlaying) elDockHint.classList.add('is-show');
+  }, 700);
 })();

@@ -4,8 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#06060a" />
-<title>Lucids</title>
-<meta name="description" content="Lucids" />
+<title>Lucids — AI Music Artwork</title>
+<meta name="description" content="A generative AI music artwork with audio-reactive canvas visuals." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306060a'/%3E%3Cpath d='M17 40c10-28 21-28 30 0' fill='none' stroke='%23f5f4ee' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f5f4ee'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -16,10 +17,38 @@
 <div class="vignette" aria-hidden="true"></div>
 
 <header class="topbar">
+  <div class="brand" aria-label="Lucids">
+    <span class="brand__mark">Lucids</span>
+    <span class="brand__tag">AI MUSIC ARTWORK</span>
+  </div>
   <div class="topbar__hint" id="hint"></div>
 </header>
 
 <main class="stage">
+  <section class="workplate" aria-label="Current composition">
+    <p class="workplate__kicker" id="pieceMood">Generative score</p>
+    <h1 class="workplate__title" id="pieceTitle">Lucids</h1>
+    <div class="workplate__meta" aria-label="Composition metadata">
+      <span id="pieceKey">--</span>
+      <span id="pieceTempo">-- BPM</span>
+      <span id="pieceSeed">--</span>
+    </div>
+  </section>
+
+  <section class="modulators" aria-label="Live modulation controls">
+    <label class="modulator">
+      <span>Bloom</span>
+      <input id="modBloom" type="range" min="0" max="100" value="62" />
+    </label>
+    <label class="modulator">
+      <span>Grain</span>
+      <input id="modGrain" type="range" min="0" max="100" value="46" />
+    </label>
+    <label class="modulator">
+      <span>Space</span>
+      <input id="modSpace" type="range" min="0" max="100" value="74" />
+    </label>
+  </section>
 </main>
 
 <footer class="dock">
@@ -50,6 +79,11 @@
     <button class="iconbtn iconbtn--ghost" id="muteToggle" type="button" aria-label="Mute/Unmute" data-tooltip="Mute / Unmute">
       <svg viewBox="0 0 24 24" aria-hidden="true" id="muteIcon">
         <path d="M5 9v6h4l5 5V4L9 9H5zm11.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4z"/>
+      </svg>
+    </button>
+    <button class="iconbtn iconbtn--ghost" id="immersive" type="button" aria-label="Immersive fullscreen" data-tooltip="Immersive">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 5h6v2H8.4l3.1 3.1-1.4 1.4L7 8.4V11H5V5zm8 0h6v6h-2V8.4l-3.1 3.1-1.4-1.4L15.6 7H13V5zM5 13h2v2.6l3.1-3.1 1.4 1.4L8.4 17H11v2H5v-6zm12 2.6V13h2v6h-6v-2h2.6l-3.1-3.1 1.4-1.4 3.1 3.1z"/>
       </svg>
     </button>
   </div>
